@@ -185,7 +185,34 @@ Proporciona explicaciones y respuestas educativas sobre el método de Ruffini.
 }
 ```
 
-### 5. Información de Estado
+### 5. Consulta a Wolfram Alpha
+
+#### `POST /wolfram`
+
+Consulta Wolfram Alpha y devuelve los títulos de resultados y términos habituales localizados al español. Algunas expresiones técnicas y nombres propios pueden conservar el texto original del proveedor.
+
+**Request Body:**
+```json
+{
+  "query": "factor x^3 - 6x^2 + 11x - 6"
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "success": true,
+  "language": "es",
+  "pods": [
+    {
+      "title": "Resultado",
+      "text": "..."
+    }
+  ]
+}
+```
+
+### 6. Información de Estado
 
 #### `GET /status`
 

@@ -228,7 +228,7 @@ class RuffiniApp {
     toggleTheme() {
         const dark = document.documentElement.dataset.theme === 'dark';
         if (dark) {
-            delete document.documentElement.dataset.theme;
+            document.documentElement.dataset.theme = 'light';
             localStorage.setItem('ruffini-theme', 'light');
         } else {
             document.documentElement.dataset.theme = 'dark';

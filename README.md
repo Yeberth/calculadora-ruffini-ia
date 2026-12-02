@@ -18,7 +18,7 @@ Una calculadora inteligente del método de Ruffini para división polinómica co
 - **🌙 Modo oscuro**: Tema claro y oscuro persistente
 - **📄 Exportación PDF**: Descarga del cálculo y sus pasos
 - **🔢 Coeficientes complejos**: Polinomios y raíces con la unidad `i`
-- **☁️ Wolfram Alpha**: Consultas opcionales mediante `WOLFRAM_APP_ID`
+- **☁️ Wolfram Alpha**: Consultas opcionales mediante `WOLFRAM_APP_ID`, con títulos y términos habituales localizados al español
 
 ## 🚀 Instalación Rápida
 

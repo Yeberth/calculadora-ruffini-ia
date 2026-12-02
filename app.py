@@ -8,6 +8,7 @@ from flask import Flask, render_template, request, jsonify, send_from_directory
 import json
 import os
 import math
+import re
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -16,6 +17,96 @@ from flask import send_file
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 from src.ruffini_calculator import RuffiniCalculator
+
+
+WOLFRAM_TITLE_TRANSLATIONS = {
+    'Input interpretation': 'Interpretación de entrada',
+    'Result': 'Resultado',
+    'Alternate forms': 'Formas alternativas',
+    'Exact result': 'Resultado exacto',
+    'Decimal approximation': 'Aproximación decimal',
+    'Step-by-step solution': 'Solución paso a paso',
+    'Solutions': 'Soluciones',
+    'Solution': 'Solución',
+    'Roots': 'Raíces',
+    'Plot': 'Gráfica',
+    'Graph': 'Gráfico',
+    'Number line': 'Recta numérica',
+    'Properties': 'Propiedades',
+    'Basic information': 'Información básica',
+    'Population': 'Población',
+    'Populations': 'Población',
+    'Location': 'Ubicación',
+    'Factorization': 'Factorización',
+    'Prime factorization': 'Factorización prima',
+    'Derivative': 'Derivada',
+    'Indefinite integral': 'Integral indefinida',
+    'Definite integral': 'Integral definida',
+    'Distance': 'Distancia',
+    'Current local time': 'Hora local actual',
+    'Current weather': 'Clima actual',
+    'Nearby cities': 'Ciudades cercanas',
+    'Nearby airports': 'Aeropuertos cercanos',
+    'Administrative regions': 'Regiones administrativas',
+}
+
+WOLFRAM_TEXT_TRANSLATIONS = {
+    'urban area population': 'población del área urbana',
+    'metropolitan area population': 'población del área metropolitana',
+    'metro area population': 'población del área metropolitana',
+    'metro area': 'área metropolitana',
+    'population density': 'densidad de población',
+    'city population': 'población de la ciudad',
+    'capital city': 'capital',
+    'relative humidity': 'humedad relativa',
+    'wind chill': 'sensación térmica',
+    'million people': 'millones de personas',
+    'country rank': 'puesto en el país',
+    'world rank': 'puesto mundial',
+    'miles': 'millas',
+    'mile': 'milla',
+    'hours': 'horas',
+    'hour': 'hora',
+    'minutes': 'minutos',
+    'minute': 'minuto',
+    'people': 'personas',
+    'estimate': 'estimación',
+    'in': 'en',
+    'region': 'región',
+    'country': 'país',
+    'county': 'condado',
+    'city': 'ciudad',
+    'France': 'Francia',
+    'Paris': 'París',
+    'United States': 'Estados Unidos',
+    'Île-de-France': 'Isla de Francia',
+    'Ile-de-France': 'Isla de Francia',
+}
+
+
+def translate_wolfram_title(title: str) -> str:
+    return WOLFRAM_TITLE_TRANSLATIONS.get(title, title)
+
+
+def translate_wolfram_text(text: str) -> str:
+    for english, spanish in sorted(
+        WOLFRAM_TEXT_TRANSLATIONS.items(),
+        key=lambda item: len(item[0]),
+        reverse=True
+    ):
+        text = re.sub(
+            rf'(?<!\w){re.escape(english)}(?!\w)',
+            spanish,
+            text,
+            flags=re.IGNORECASE
+        )
+    text = re.sub(r'\b(\d+)(st|nd|rd|th)\b', r'\1.º', text, flags=re.IGNORECASE)
+    return re.sub(
+        r'\b((?:19|20)\d{2})\s+estimación\b',
+        r'estimación de \1',
+        text,
+        flags=re.IGNORECASE
+    )
 
 # Configuración de la aplicación Flask
 app = Flask(__name__)
@@ -233,7 +324,11 @@ def wolfram_query():
             'setup': 'Define WOLFRAM_APP_ID con una clave de Wolfram Alpha.'
         }), 503
 
-    params = urllib.parse.urlencode({'appid': app_id, 'input': query, 'output': 'json'})
+    params = urllib.parse.urlencode({
+        'appid': app_id,
+        'input': query,
+        'output': 'json'
+    })
     try:
         with urllib.request.urlopen(
             f'https://api.wolframalpha.com/v2/query?{params}',
@@ -243,15 +338,16 @@ def wolfram_query():
         pods = []
         for pod in payload.get('queryresult', {}).get('pods', []):
             pods.append({
-                'title': pod.get('title', ''),
-                'text': '\n'.join(
+                'title': translate_wolfram_title(pod.get('title', '')),
+                'text': translate_wolfram_text('\n'.join(
                     subpod.get('plaintext', '')
                     for subpod in pod.get('subpods', [])
                     if subpod.get('plaintext')
-                )
+                ))
             })
         return jsonify({
             'success': payload.get('queryresult', {}).get('success', False),
+            'language': 'es',
             'pods': pods
         })
     except Exception as exc:
