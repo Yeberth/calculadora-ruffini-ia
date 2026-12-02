@@ -1,21 +1,30 @@
-# 🔌 Referencia de API - Calculadora de Ruffini
+# Referencia de la API
 
-## Información General
+La aplicación expone una API HTTP en el mismo servidor Flask que sirve la interfaz.
 
-**Base URL**: `http://localhost:5000`  
-**Formato**: JSON  
-**Métodos HTTP**: GET, POST  
-**Content-Type**: `application/json`
+- **URL local:** `http://localhost:5000`
+- **Formato de entrada:** JSON para las rutas `POST`.
+- **Formato de respuesta:** JSON, excepto la descarga PDF.
+- **Versión:** no hay prefijo ni encabezado de versión implementado actualmente.
 
-## Endpoints
+## Rutas
 
-### 1. Cálculo de Ruffini
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/` | Interfaz web |
+| `POST` | `/calculate` | Calcula una división de Ruffini |
+| `POST` | `/validate` | Valida y analiza polinomios reales |
+| `GET` | `/examples` | Devuelve ejemplos predefinidos |
+| `POST` | `/export/pdf` | Genera y descarga un PDF |
+| `POST` | `/wolfram` | Consulta Wolfram Alpha |
+| `POST` | `/ai-tutor` | Responde preguntas frecuentes sobre Ruffini |
 
-#### `POST /calculate`
+## `POST /calculate`
 
-Realiza el cálculo del método de Ruffini para un polinomio y una raíz dados.
+Divide el polinomio por `(x - root)`. El grado máximo permitido es 100.
 
-**Request Body:**
+**Solicitud:**
+
 ```json
 {
   "polynomial": "x^3 + 2x^2 - 5x + 6",
@@ -23,335 +32,157 @@ Realiza el cálculo del método de Ruffini para un polinomio y una raíz dados.
 }
 ```
 
-**Parámetros:**
-- `polynomial` (string, requerido): El polinomio en formato estándar
-- `root` (number, requerido): La raíz para la división
+`root` puede ser un número real JSON o una cadena con un valor complejo. Los coeficientes complejos se escriben usando `i`.
 
-**Response (200 OK):**
+```json
+{
+  "polynomial": "(2+3i)x^2 + (-1+i)x + 4",
+  "root": "1+i"
+}
+```
+
+**Respuesta correcta (`200`):**
+
 ```json
 {
   "success": true,
-  "result": {
-    "cociente": [1, 4, 3],
-    "resto": 12,
-    "tabla_ruffini": [
-      [1, 2, -5, 6],
-      [null, 2, 8, 6],
-      [1, 4, 3, 12]
-    ],
-    "polinomio_cociente": "x² + 4x + 3",
-    "explicacion_ia": "🤖 EXPLICACIÓN CON IA - MÉTODO DE RUFFINI...",
-    "pasos": [
-      "Paso 1: Escribimos los coeficientes del polinomio: [1, 2, -5, 6]",
-      "Paso 2: Bajamos el primer coeficiente: 1",
-      "Paso 3: Multiplicamos 1 × 2 = 2, sumamos 2 + 2 = 4",
-      "Paso 4: Multiplicamos 4 × 2 = 8, sumamos -5 + 8 = 3",
-      "Paso 5: Multiplicamos 3 × 2 = 6, sumamos 6 + 6 = 12"
-    ]
-  }
+  "polynomial": "x^3 + 2x^2 - 5x + 6",
+  "root": 2.0,
+  "coefficients": [1.0, 2.0, -5.0, 6.0],
+  "quotient_coefficients": [1.0, 4.0, 3.0],
+  "quotient": "x^2 + 4x + 3",
+  "remainder": 12.0,
+  "steps": [
+    {
+      "step": 0,
+      "description": "Coeficientes del polinomio original",
+      "row1": [1.0, 2.0, -5.0, 6.0],
+      "row2": [0.0, 0.0, 0.0, 0.0],
+      "row3": [1.0]
+    }
+  ],
+  "ai_explanation": "Explicación paso a paso del cálculo..."
 }
 ```
 
-**Response (400 Bad Request):**
-```json
-{
-  "success": false,
-  "error": "Formato de polinomio inválido",
-  "message": "El polinomio debe estar en formato: x^n + ... + c"
-}
-```
+`steps` contiene una entrada inicial y una por cada operación. En cálculos complejos, los valores complejos se serializan como texto usando `i`.
+
+Si el cuerpo JSON está vacío, el polinomio está vacío o la raíz no es un número finito, la ruta devuelve `400`. Un polinomio con sintaxis inválida devuelve `200` con `success: false` y los campos `error` y `ai_help`.
 
 **Ejemplo cURL:**
+
 ```bash
 curl -X POST http://localhost:5000/calculate \
   -H "Content-Type: application/json" \
-  -d '{
-    "polynomial": "x^3 + 2x^2 - 5x + 6",
-    "root": 2
-  }'
+  -d '{"polynomial":"x^3 + 2x^2 - 5x + 6","root":2}'
 ```
 
-### 2. Validación de Polinomios
+## `POST /validate`
 
-#### `POST /validate`
+Valida la sintaxis y devuelve información y análisis de un polinomio real.
 
-Valida el formato de un polinomio sin realizar cálculos.
+**Solicitud:**
 
-**Request Body:**
 ```json
 {
   "polynomial": "x^3 + 2x^2 - 5x + 6"
 }
 ```
 
-**Response (200 OK):**
+**Respuesta válida (`200`):**
+
 ```json
 {
-  "success": true,
   "valid": true,
-  "polynomial_info": {
-    "grado": 3,
-    "coeficientes": [1, 2, -5, 6],
-    "formato_normalizado": "x³ + 2x² - 5x + 6"
-  }
+  "polynomial": "x^3 + 2x^2 - 5x + 6",
+  "coefficients": [1.0, 2.0, -5.0, 6.0],
+  "analysis": "Análisis del polinomio...",
+  "degree": 3,
+  "formatted": "x^3 + 2x^2 - 5x + 6"
 }
 ```
 
-**Response (400 Bad Request):**
+Para polinomios inválidos devuelve `valid: false`, `error` y `suggestions`. Esta ruta genera su análisis para coeficientes reales; para calcular polinomios con coeficientes complejos, usa `/calculate`.
+
+## `GET /examples`
+
+Devuelve directamente una lista JSON de ejemplos. Cada elemento contiene `title`, `polynomial`, `root`, `description` y `difficulty`.
+
+## `POST /export/pdf`
+
+Genera un PDF con el cálculo y sus pasos.
+
+**Solicitud:**
+
 ```json
 {
-  "success": false,
-  "valid": false,
-  "error": "Sintaxis inválida",
-  "suggestions": [
-    "Verificar el uso de ^ para potencias",
-    "Usar solo variables 'x'",
-    "Incluir coeficientes explícitos"
-  ]
+  "polynomial": "x^3 - 6x^2 + 11x - 6",
+  "root": 1
 }
 ```
 
-### 3. Ejemplos Predefinidos
+En caso de éxito, la respuesta es un archivo `application/pdf` llamado `resultado-ruffini.pdf`. Si faltan los datos o el cálculo no es válido, devuelve `400` con un objeto JSON que contiene `success: false` y `error`.
 
-#### `GET /examples`
+## `POST /wolfram`
 
-Obtiene una lista de ejemplos predefinidos para práctica.
+Consulta Wolfram Alpha. Requiere que el servidor tenga configurada la variable de entorno `WOLFRAM_APP_ID`.
 
-**Response (200 OK):**
-```json
-{
-  "success": true,
-  "examples": [
-    {
-      "id": 1,
-      "title": "División Exacta",
-      "polynomial": "x^3 - 6x^2 + 11x - 6",
-      "root": 1,
-      "description": "Ejemplo básico con resto cero"
-    },
-    {
-      "id": 2,
-      "title": "Con Resto",
-      "polynomial": "x^3 + 2x^2 - 5x + 6",
-      "root": 2,
-      "description": "División con resto no nulo"
-    },
-    {
-      "id": 3,
-      "title": "Raíz Negativa",
-      "polynomial": "x^3 + x^2 - 2x",
-      "root": -2,
-      "description": "Usando una raíz negativa"
-    }
-  ]
-}
-```
+**Solicitud:**
 
-### 4. Tutor de IA
-
-#### `POST /ai-tutor`
-
-Proporciona explicaciones y respuestas educativas sobre el método de Ruffini.
-
-**Request Body:**
-```json
-{
-  "question": "¿Qué es el método de Ruffini?",
-  "context": {
-    "polynomial": "x^3 + 2x^2 - 5x + 6",
-    "root": 2,
-    "user_level": "intermedio"
-  }
-}
-```
-
-**Response (200 OK):**
-```json
-{
-  "success": true,
-  "response": "El método de Ruffini es una técnica simplificada para dividir polinomios...",
-  "related_topics": [
-    "División sintética",
-    "Teorema del resto",
-    "Factorización de polinomios"
-  ],
-  "examples": [
-    {
-      "polynomial": "x^2 + 3x + 2",
-      "root": -1,
-      "description": "Ejemplo más simple"
-    }
-  ]
-}
-```
-
-### 5. Consulta a Wolfram Alpha
-
-#### `POST /wolfram`
-
-Consulta Wolfram Alpha y devuelve los títulos de resultados y términos habituales localizados al español. Algunas expresiones técnicas y nombres propios pueden conservar el texto original del proveedor.
-
-**Request Body:**
 ```json
 {
   "query": "factor x^3 - 6x^2 + 11x - 6"
 }
 ```
 
-**Response (200 OK):**
+**Respuesta (`200`):**
+
 ```json
 {
   "success": true,
   "language": "es",
   "pods": [
     {
-      "title": "Resultado",
+      "title": "Factorización",
       "text": "..."
     }
   ]
 }
 ```
 
-### 6. Información de Estado
+La localización al español es parcial: se traducen algunos títulos y términos frecuentes, no todo el contenido proporcionado por Wolfram.
 
-#### `GET /status`
+- `400`: consulta vacía.
+- `503`: `WOLFRAM_APP_ID` no configurado.
+- `502`: error al consultar el servicio externo.
 
-Obtiene información sobre el estado del servidor.
+## `POST /ai-tutor`
 
-**Response (200 OK):**
+Devuelve una respuesta preparada para preguntas frecuentes sobre Ruffini. No usa un modelo externo; las respuestas se seleccionan localmente mediante palabras clave.
+
+**Solicitud:**
+
+```json
+{
+  "question": "¿Qué es el método de Ruffini?",
+  "context": {}
+}
+```
+
+`context` puede incluir información adicional, aunque las respuestas actuales se seleccionan según `question`.
+
+**Respuesta:**
+
 ```json
 {
   "success": true,
-  "status": "running",
-  "version": "1.0.0",
-  "uptime": 3600,
-  "calculations_performed": 1247
+  "response": "Explicación sobre el método de Ruffini...",
+  "type": "tutor_help"
 }
 ```
 
-## Códigos de Estado HTTP
+## Notas
 
-| Código | Descripción |
-|--------|-------------|
-| 200 | OK - Solicitud exitosa |
-| 400 | Bad Request - Error en los parámetros |
-| 404 | Not Found - Endpoint no encontrado |
-| 405 | Method Not Allowed - Método HTTP incorrecto |
-| 500 | Internal Server Error - Error del servidor |
-
-## Manejo de Errores
-
-Todas las respuestas de error siguen este formato:
-
-```json
-{
-  "success": false,
-  "error": "Código de error",
-  "message": "Descripción detallada del error",
-  "details": {
-    "field": "Campo específico con error (si aplica)",
-    "value": "Valor que causó el error (si aplica)"
-  }
-}
-```
-
-### Errores Comunes
-
-#### Error de Formato de Polinomio
-```json
-{
-  "success": false,
-  "error": "INVALID_POLYNOMIAL_FORMAT",
-  "message": "El polinomio debe usar la variable 'x' y el formato estándar",
-  "details": {
-    "field": "polynomial",
-    "value": "2y^2 + 3y + 1",
-    "expected_format": "x^n + ... + c"
-  }
-}
-```
-
-#### Error de Tipo de Raíz
-```json
-{
-  "success": false,
-  "error": "INVALID_ROOT_TYPE",
-  "message": "La raíz debe ser un número",
-  "details": {
-    "field": "root",
-    "value": "abc",
-    "expected_type": "number"
-  }
-}
-```
-
-## Límites y Restricciones
-
-- **Grado máximo del polinomio**: 10
-- **Precisión decimal**: 6 decimales
-- **Rate limiting**: 100 requests por minuto por IP
-- **Timeout**: 30 segundos por request
-
-## Autenticación
-
-La API actual no requiere autenticación. Para uso en producción, se recomienda implementar autenticación basada en API keys.
-
-## Ejemplos de Integración
-
-### JavaScript (Fetch API)
-```javascript
-async function calcularRuffini(polynomial, root) {
-  try {
-    const response = await fetch('http://localhost:5000/calculate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ polynomial, root })
-    });
-    
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    console.error('Error:', error);
-  }
-}
-```
-
-### Python (requests)
-```python
-import requests
-
-def calcular_ruffini(polynomial, root):
-    url = 'http://localhost:5000/calculate'
-    data = {
-        'polynomial': polynomial,
-        'root': root
-    }
-    
-    try:
-        response = requests.post(url, json=data)
-        return response.json()
-    except requests.RequestException as e:
-        print(f'Error: {e}')
-        return None
-```
-
-## Versionado
-
-La API sigue el versionado semántico (SemVer). La versión actual es `1.0.0`.
-
-Para futuras versiones, se usará el header:
-```
-API-Version: 1.0
-```
-
-## Soporte
-
-Para reportar bugs o solicitar nuevas funcionalidades en la API:
-- GitHub Issues: https://github.com/Yeberth/calculadora-ruffini-ia/issues
-
----
-
-**Última actualización**: Septiembre 2024  
-**Versión de la API**: 1.0.0
+- La API no implementa autenticación ni límites de solicitudes.
+- Los errores y sus códigos HTTP dependen de cada ruta; no todas usan el mismo formato.
+- La interfaz y la API se sirven desde el mismo origen, por lo que las solicitudes de frontend no necesitan una URL distinta.

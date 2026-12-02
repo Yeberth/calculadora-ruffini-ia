@@ -1,151 +1,70 @@
-# 📖 Guía de Usuario - Calculadora de Ruffini con IA
+# Guía de usuario
 
-## Introducción
+La calculadora resuelve divisiones de polinomios por binomios de la forma `(x - a)` usando el método de Ruffini.
 
-La Calculadora de Ruffini con IA es una herramienta educativa que te ayuda a resolver divisiones polinómicas utilizando el método de Ruffini, con explicaciones detalladas generadas por inteligencia artificial.
+## Iniciar la aplicación
 
-## Primeros Pasos
+Desde la carpeta del proyecto, activa el entorno virtual, instala las dependencias y ejecuta:
 
-### Acceso a la Aplicación
-
-1. **Interfaz Web**: Abre tu navegador y visita `http://localhost:5000`
-2. **Línea de Comandos**: Ejecuta `python src/ruffini_calculator.py`
-
-### Formato de Entrada
-
-#### Polinomios
-- Formato estándar: `x^3 + 2x^2 - 5x + 6`
-- Coeficientes negativos: `x^3 - 2x^2 + 5x - 6`
-- Términos faltantes: `x^3 + 6` (equivale a `x^3 + 0x^2 + 0x + 6`)
-
-#### Raíces
-- Para dividir por `(x - 2)`, usar raíz: `2`
-- Para dividir por `(x + 3)`, usar raíz: `-3`
-
-## Uso de la Interfaz Web
-
-### Paso 1: Ingresar el Polinomio
-1. En el campo "Polinomio", escribe tu expresión
-2. Ejemplo: `x^3 + 2x^2 - 5x + 6`
-
-### Paso 2: Especificar la Raíz
-1. En el campo "Raíz", ingresa el valor
-2. Para `(x - a)`, usar `a`
-3. Ejemplo: Para `(x - 2)`, usar `2`
-
-### Paso 3: Calcular
-1. Haz clic en "Calcular Ruffini"
-2. Observa la tabla de resultados
-3. Lee la explicación de IA
-
-## Interpretación de Resultados
-
-### Tabla de Ruffini
-```
-    |  1   2  -5   6
-  2 |      2   8   6
-    |  1   4   3  12
-```
-
-- **Primera fila**: Coeficientes del polinomio original
-- **Segunda fila**: Productos parciales
-- **Tercera fila**: Resultados (cociente + resto)
-
-### Resultado Final
-- **Cociente**: `x² + 4x + 3` (todos menos el último número)
-- **Resto**: `12` (último número de la fila inferior)
-
-## Ejemplos Prácticos
-
-### Ejemplo 1: División Exacta
-**Problema**: `x³ - 6x² + 11x - 6 ÷ (x - 1)`
-
-**Solución**:
-```
-    |  1  -6  11  -6
-  1 |      1  -5   6
-    |  1  -5   6   0
-```
-
-**Resultado**: `x² - 5x + 6`, resto = 0
-
-### Ejemplo 2: Con Resto
-**Problema**: `x³ + 2x² - 5x + 6 ÷ (x - 2)`
-
-**Solución**:
-```
-    |  1   2  -5   6
-  2 |      2   8   6
-    |  1   4   3  12
-```
-
-**Resultado**: `x² + 4x + 3`, resto = 12
-
-## Funciones Avanzadas
-
-### Validación Automática
-- La aplicación verifica automáticamente el formato
-- Sugiere correcciones para entradas inválidas
-- Detecta errores comunes
-
-### Explicaciones de IA
-- Proceso paso a paso detallado
-- Interpretación matemática
-- Consejos pedagógicos personalizados
-
-## Consejos y Trucos
-
-### Para Estudiantes
-1. **Practica regularmente**: Usa diferentes ejemplos
-2. **Lee las explicaciones**: La IA proporciona contexto valioso
-3. **Verifica manualmente**: Comprueba algunos pasos a mano
-4. **Usa casos simples**: Comienza con polinomios de grado 2
-
-### Para Profesores
-1. **Ejemplos progresivos**: Usa la herramienta para mostrar dificultad creciente
-2. **Análisis de errores**: Muestra qué pasa con entradas incorrectas
-3. **Conexiones conceptuales**: Relaciona con factorización y teorema del resto
-
-## Solución de Problemas
-
-### Error: "Formato de polinomio inválido"
-- **Causa**: Sintaxis incorrecta
-- **Solución**: Usar formato `x^n + ... + c`
-
-### Error: "Raíz debe ser un número"
-- **Causa**: Entrada no numérica en el campo raíz
-- **Solución**: Ingresar solo números (positivos o negativos)
-
-### Resultados inesperados
-- **Verificar**: Coeficientes del polinomio original
-- **Comprobar**: Signo de la raíz (positivo/negativo)
-- **Revisar**: Orden de los términos
-
-## API para Desarrolladores
-
-### Endpoint Básico
 ```bash
-curl -X POST http://localhost:5000/calculate \
-  -H "Content-Type: application/json" \
-  -d '{"polynomial": "x^3+2x^2-5x+6", "root": 2}'
+python -m pip install -r requirements.txt
+python app.py
 ```
 
-### Respuesta JSON
-```json
-{
-  "cociente": [1, 4, 3],
-  "resto": 12,
-  "explicacion": "...",
-  "pasos": [...]
-}
+Abre <http://localhost:5000> en el navegador.
+
+## Resolver una división
+
+1. Escribe el polinomio en el campo **Polinomio**. Usa `^` para los exponentes; por ejemplo, `x^3 + 2x^2 - 5x + 6`.
+2. Escribe en **Raíz** el valor `a` del divisor `(x - a)`.
+3. Pulsa **Calcular** para ver el cociente, el resto, la tabla de Ruffini y los pasos.
+
+Ejemplos de raíz:
+
+- Dividir por `(x - 2)`: escribe `2`.
+- Dividir por `(x + 3)`: escribe `-3`.
+- Dividir por `(x - 0.5)`: escribe `0.5`.
+
+Se permiten términos ausentes, como `x^3 + 6`; el grado máximo permitido es 100.
+
+### Números complejos en la API
+
+La ruta `POST /calculate` admite `i` en coeficientes y raíces. Por ejemplo:
+
+```text
+Polinomio: (2+3i)x^2 + (-1+i)x + 4
+Raíz:      1+i
 ```
 
-## Recursos Adicionales
+Envía la raíz como texto JSON, como en `"root": "1+i"`. La tabla de la interfaz web está pensada para resultados reales.
 
-- [Referencia de API](api_reference.md)
-- [Teoría Matemática](teoria_matematica.md)
-- [Ejemplos Interactivos](../examples/ejemplos_practicos.py)
+## Otras funciones
 
----
+### Cambiar tema
 
-**¿Necesitas ayuda?** Visita nuestro [repositorio en GitHub](https://github.com/Yeberth/calculadora-ruffini-ia) o consulta la documentación adicional.
+Usa el botón flotante de la esquina para alternar entre el tema claro y el oscuro. La selección se conserva en el navegador.
+
+### Descargar PDF
+
+Después de realizar un cálculo, pulsa el botón de exportación PDF para descargar el resultado y sus pasos.
+
+### Consultar Wolfram Alpha
+
+Escribe una consulta en la tarjeta de Wolfram Alpha y pulsa **Consultar**. Esta función requiere que el servidor tenga configurado `WOLFRAM_APP_ID`; sin él, la consulta no estará disponible. Algunos títulos y términos comunes se muestran en español, pero la traducción del contenido no es completa.
+
+### Tutor y explicación del cálculo
+
+La explicación del cálculo y las respuestas del tutor se generan localmente con contenido preparado y reglas sencillas; no dependen de una conexión a un modelo generativo. Wolfram Alpha es un servicio externo y opcional.
+
+## Solución de problemas
+
+- **El polinomio no es válido:** comprueba los signos, usa `^` para potencias y escribe la variable como `x`.
+- **El resto no es cero:** la división puede tener resto; verifica que el signo de la raíz coincida con el divisor. Para `(x + 3)`, la raíz es `-3`.
+- **Wolfram Alpha no responde:** comprueba que `WOLFRAM_APP_ID` esté configurado en el proceso del servidor y que haya conexión a Internet.
+- **No se descarga el PDF:** realiza primero un cálculo válido y vuelve a pulsar el botón de exportación.
+
+## Más información
+
+- [Referencia de la API](api_reference.md)
+- [Teoría matemática del método de Ruffini](teoria_matematica.md)
+- [Ejemplos para terminal](../examples/ejemplos_practicos.py)
