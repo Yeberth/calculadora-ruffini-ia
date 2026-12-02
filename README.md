@@ -1,4 +1,4 @@
-# 🧮 Calculadora de Ruffini con IA
+# 🧮 Calculadora de Ruffini con IA — v1.1
 
 Una calculadora inteligente del método de Ruffini para división polinómica con explicaciones paso a paso generadas por IA.
 
@@ -15,6 +15,10 @@ Una calculadora inteligente del método de Ruffini para división polinómica co
 - **📚 Ejemplos Educativos**: Casos de estudio y tutoriales
 - **🔄 API REST**: Endpoints para integración
 - **📱 Responsive**: Funciona en dispositivos móviles
+- **🌙 Modo oscuro**: Tema claro y oscuro persistente
+- **📄 Exportación PDF**: Descarga del cálculo y sus pasos
+- **🔢 Coeficientes complejos**: Polinomios y raíces con la unidad `i`
+- **☁️ Wolfram Alpha**: Consultas opcionales mediante `WOLFRAM_APP_ID`
 
 ## 🚀 Instalación Rápida
 
@@ -33,7 +37,9 @@ cd calculadora-ruffini-ia
 ### Instalar Dependencias
 
 ```bash
-pip install flask
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
 ### Ejecutar la Aplicación
@@ -204,6 +210,7 @@ calculadora-ruffini-ia/
 export FLASK_ENV=development
 export FLASK_DEBUG=True
 export SECRET_KEY=tu_clave_secreta
+export WOLFRAM_APP_ID=tu_app_id_de_wolfram
 ```
 
 ### Personalización de IA
@@ -220,7 +227,7 @@ def generate_tutor_response(question, context):
 
 ### Ejecutar Tests
 ```bash
-python -m pytest tests/
+python -m unittest discover -s tests -v
 ```
 
 ### Test Manual

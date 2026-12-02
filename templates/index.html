@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🧮 Calculadora de Ruffini con IA</title>
-    <link rel="stylesheet" href="../static/css/styles.css">
+    <link rel="stylesheet" href="../static/css/styles.css?v=1.1.2">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
 <body>
@@ -13,6 +13,9 @@
             <h1><i class="fas fa-calculator"></i> Calculadora de Ruffini con IA</h1>
             <p class="subtitle">División polinómica con explicaciones inteligentes paso a paso</p>
         </header>
+        <button type="button" id="themeToggle" class="theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <i class="fas fa-moon"></i>
+        </button>
 
         <main class="main-content">
             <!-- Formulario de entrada -->
@@ -44,7 +47,7 @@
                                     <i class="fas fa-square-root-alt"></i> Raíz (valor de 'a' en x-a)
                                 </label>
                                 <input 
-                                    type="number" 
+                                    type="text" 
                                     id="root" 
                                     name="root" 
                                     step="0.1"
@@ -93,6 +96,9 @@
                                 <span class="label">Cociente:</span>
                                 <span id="quotient" class="result-value"></span>
                             </div>
+                            <button type="button" id="pdfBtn" class="btn btn-info">
+                                <i class="fas fa-file-pdf"></i> Exportar PDF
+                            </button>
                             <div class="result-item">
                                 <span class="label">Resto:</span>
                                 <span id="remainder" class="result-value"></span>
@@ -183,6 +189,18 @@
                         </ul>
                     </div>
                 </div>
+                <div class="card wolfram-card">
+                    <div class="card-header">
+                        <h3><i class="fas fa-cloud"></i> Wolfram Alpha</h3>
+                    </div>
+                    <div class="card-body">
+                        <input type="text" id="wolframQuery" placeholder="Ejemplo: factor x^3-6x^2+11x-6">
+                        <button type="button" id="wolframBtn" class="btn btn-info">
+                            <i class="fas fa-search"></i> Consultar
+                        </button>
+                        <div id="wolframResult" class="wolfram-result"></div>
+                    </div>
+                </div>
             </div>
         </aside>
 
@@ -194,6 +212,6 @@
         </footer>
     </div>
 
-    <script src="../static/js/app.js"></script>
+    <script src="../static/js/app.js?v=1.1.2"></script>
 </body>
 </html>

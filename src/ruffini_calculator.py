@@ -6,6 +6,7 @@ Implementa el método de Ruffini para división polinómica con explicaciones de
 import json
 from typing import List, Tuple, Dict, Any
 import re
+import math
 
 class RuffiniCalculator:
     """
@@ -15,61 +16,107 @@ class RuffiniCalculator:
     def __init__(self):
         self.steps = []  # Para almacenar pasos del proceso
         self.explanation = []  # Para explicaciones de IA
+
+    @staticmethod
+    def _clean_number(value: Any) -> Any:
+        if isinstance(value, complex):
+            if not math.isfinite(value.real) or not math.isfinite(value.imag):
+                raise ValueError("Los coeficientes y raíces deben ser números finitos")
+            real = 0.0 if abs(value.real) < 1e-10 else value.real
+            imag = 0.0 if abs(value.imag) < 1e-10 else value.imag
+            real = float(round(real)) if abs(real - round(real)) < 1e-10 else real
+            imag = float(round(imag)) if abs(imag - round(imag)) < 1e-10 else imag
+            return complex(real, imag)
+
+        if not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+            raise ValueError("Los coeficientes y raíces deben ser números finitos")
+        value = float(value)
+        if abs(value) < 1e-10:
+            return 0.0
+        if abs(value - round(value)) < 1e-10:
+            return float(round(value))
+        return value
+
+    @staticmethod
+    def _parse_scalar(text: str) -> complex:
+        text = text.strip().replace('i', 'j')
+        if not text:
+            return complex(1, 0)
+        if text in ('j', '+j'):
+            return complex(0, 1)
+        if text == '-j':
+            return complex(0, -1)
+        try:
+            if text.startswith('(') and text.endswith(')'):
+                text = text[1:-1]
+            value = complex(text)
+            return value
+        except (TypeError, ValueError):
+            raise ValueError(f"Coeficiente inválido: {text}")
         
     def parse_polynomial(self, poly_str: str) -> List[float]:
         """
         Convierte una cadena de polinomio en lista de coeficientes
         Ejemplo: "x^3 + 2x^2 - 5x + 6" -> [1, 2, -5, 6]
         """
-        # Remover espacios y normalizar
-        poly_str = poly_str.replace(' ', '').replace('-', '+-')
-        
-        # Encontrar el grado máximo
-        degrees = re.findall(r'x\^(\d+)', poly_str)
-        if not degrees:
-            # Si no hay x^n, buscar x solo
-            if 'x' in poly_str:
-                max_degree = 1
-            else:
-                max_degree = 0
-        else:
-            max_degree = max(map(int, degrees))
-        
-        # Inicializar coeficientes en cero
-        coefficients = [0] * (max_degree + 1)
-        
-        # Encontrar todos los términos
-        terms = re.findall(r'[+-]?[^+-]+', poly_str)
-        
-        for term in terms:
-            term = term.strip()
-            if not term:
+        if not isinstance(poly_str, str) or not poly_str.strip():
+            raise ValueError("El polinomio no puede estar vacío")
+
+        normalized = poly_str.strip().lower().replace('−', '-').replace(' ', '')
+        normalized = normalized.replace('*', '')
+        if not re.fullmatch(r'[0-9x+\-.^()ij]+', normalized):
+            raise ValueError("El polinomio contiene caracteres inválidos")
+
+        if normalized[0] not in '+-':
+            normalized = '+' + normalized
+
+        term_matches = re.findall(r'[+-](?:\([^)]*\)(?:x(?:\^\d+)?)?|[^+-]+)', normalized)
+        if not term_matches:
+            raise ValueError("El polinomio no tiene términos válidos")
+
+        degree_coefficients: Dict[int, complex] = {}
+        number_pattern = r'(?:\d+(?:\.\d*)?|\.\d+)'
+        scalar_pattern = rf'(?:\({number_pattern}[+-]{number_pattern}i\)|{number_pattern}?i?|{number_pattern})'
+
+        for term in term_matches:
+            sign = -1.0 if term[0] == '-' else 1.0
+            body = term[1:]
+            if not body:
+                raise ValueError("Hay un signo sin término asociado")
+
+            if 'x' not in body:
+                if not re.fullmatch(rf'\(?{number_pattern}(?:[+-]{number_pattern}i)?\)?|(?:i|{number_pattern}i)', body):
+                    raise ValueError(f"Término constante inválido: {body}")
+                constant = sign * self._parse_scalar(body)
+                degree_coefficients[0] = degree_coefficients.get(0, 0.0) + constant
                 continue
-                
-            # Término constante
-            if 'x' not in term:
-                coefficients[max_degree] = float(term)
-            else:
-                # Extraer coeficiente
-                coef_match = re.match(r'([+-]?\d*)', term)
-                coef_str = coef_match.group(1) if coef_match else '1'
-                
-                if coef_str == '' or coef_str == '+':
-                    coef = 1
-                elif coef_str == '-':
-                    coef = -1
-                else:
-                    coef = float(coef_str)
-                
-                # Extraer grado
-                if '^' in term:
-                    degree_match = re.search(r'x\^(\d+)', term)
-                    degree = int(degree_match.group(1)) if degree_match else 1
-                else:
-                    degree = 1
-                
-                coefficients[max_degree - degree] = coef
-        
+
+            match = re.fullmatch(r'(.+)?x(?:\^(\d+))?', body)
+            if not match:
+                raise ValueError(f"Término inválido: {body}")
+
+            coefficient_text, degree_text = match.groups()
+            coefficient = self._parse_scalar(coefficient_text) if coefficient_text else complex(1, 0)
+            degree = int(degree_text) if degree_text else 1
+            if degree > 100:
+                raise ValueError("El grado máximo permitido es 100")
+
+            coefficient *= sign
+            degree_coefficients[degree] = degree_coefficients.get(degree, 0.0) + coefficient
+
+        if not degree_coefficients:
+            raise ValueError("El polinomio no tiene términos válidos")
+
+        max_degree = max(degree_coefficients)
+        coefficients = [
+            self._clean_number(degree_coefficients.get(degree, 0.0))
+            for degree in range(max_degree, -1, -1)
+        ]
+
+        if all(coefficient == 0 for coefficient in coefficients):
+            raise ValueError("El polinomio no puede ser cero")
+        while len(coefficients) > 1 and coefficients[0] == 0:
+            coefficients.pop(0)
         return coefficients
     
     def ruffini_division(self, coefficients: List[float], root: float) -> Tuple[List[float], float]:
@@ -83,6 +130,18 @@ class RuffiniCalculator:
         Returns:
             Tupla con (coeficientes del cociente, resto)
         """
+        if not coefficients:
+            raise ValueError("Se requiere al menos un coeficiente")
+        if isinstance(root, str):
+            root = complex(root.strip().replace('i', 'j'))
+        if isinstance(root, complex):
+            if not math.isfinite(root.real) or not math.isfinite(root.imag):
+                raise ValueError("La raíz debe ser un número finita")
+        elif not math.isfinite(float(root)):
+            raise ValueError("La raíz debe ser un número finito")
+        root = self._clean_number(root)
+        coefficients = [self._clean_number(coefficient) for coefficient in coefficients]
+
         self.steps = []
         n = len(coefficients)
         
@@ -99,10 +158,10 @@ class RuffiniCalculator:
         
         for i in range(1, n):
             # Multiplicar el resultado anterior por la raíz
-            product = result[i-1] * root
+            product = self._clean_number(result[i-1] * root)
             
             # Sumar al coeficiente actual
-            new_coef = coefficients[i] + product
+            new_coef = self._clean_number(coefficients[i] + product)
             result.append(new_coef)
             
             # Guardar paso
@@ -139,8 +198,16 @@ class RuffiniCalculator:
                 
             current_degree = degree - i
             
-            # Formato del coeficiente
-            if coef == 1 and current_degree > 0:
+            is_complex = isinstance(coef, complex) and abs(coef.imag) > 1e-10
+            if is_complex:
+                coef_str = f"({self._format_complex(coef)})"
+            elif isinstance(coef, complex) and coef.real == 1 and current_degree > 0:
+                coef_str = ""
+            elif isinstance(coef, complex) and coef.real == -1 and current_degree > 0:
+                coef_str = "-"
+            elif isinstance(coef, complex):
+                coef_str = str(int(coef.real) if coef.real.is_integer() else coef.real)
+            elif coef == 1 and current_degree > 0:
                 coef_str = ""
             elif coef == -1 and current_degree > 0:
                 coef_str = "-"
@@ -169,6 +236,17 @@ class RuffiniCalculator:
                 result += f" + {term}"
         
         return result
+
+    @staticmethod
+    def _format_complex(value: complex) -> str:
+        real = int(value.real) if abs(value.real - round(value.real)) < 1e-10 else value.real
+        imag = int(value.imag) if abs(value.imag - round(value.imag)) < 1e-10 else value.imag
+        if imag > 0:
+            return f"{real}+{imag}i" if imag != 1 else f"{real}+i"
+        if imag < 0:
+            imag_text = abs(imag)
+            return f"{real}-{imag_text}i" if imag_text != 1 else f"{real}-i"
+        return str(real)
     
     def generate_ai_explanation(self, polynomial: str, root: float, quotient: List[float], remainder: float) -> str:
         """
@@ -233,17 +311,42 @@ El resultado se puede verificar con: ({quotient_poly}) × (x - {root}) + {remain
             explanation = self.generate_ai_explanation(
                 polynomial_str, root, quotient, remainder
             )
+
+            def json_value(value):
+                if isinstance(value, str):
+                    try:
+                        parsed = complex(value.strip().replace('i', 'j'))
+                        if abs(parsed.imag) < 1e-10:
+                            return self._clean_number(parsed.real)
+                        return self._format_complex(parsed)
+                    except (TypeError, ValueError):
+                        return value
+                if isinstance(value, complex):
+                    if abs(value.imag) < 1e-10:
+                        return self._clean_number(value.real)
+                    return self._format_complex(value)
+                return self._clean_number(value)
+
+            serial_steps = []
+            for step in self.steps:
+                serial_steps.append({
+                    'step': step['step'],
+                    'description': step['description'].replace('j', 'i'),
+                    'row1': [json_value(value) for value in step['row1']],
+                    'row2': [json_value(value) for value in step['row2']],
+                    'row3': [json_value(value) for value in step['row3']]
+                })
             
             return {
                 'success': True,
                 'polynomial': polynomial_str,
-                'root': root,
-                'coefficients': coefficients,
-                'quotient_coefficients': quotient,
+                'root': json_value(root),
+                'coefficients': [json_value(value) for value in coefficients],
+                'quotient_coefficients': [json_value(value) for value in quotient],
                 'quotient': quotient_str,
-                'remainder': remainder,
-                'steps': self.steps,
-                'ai_explanation': explanation
+                'remainder': json_value(remainder),
+                'steps': serial_steps,
+                'ai_explanation': explanation.replace('j', 'i')
             }
             
         except Exception as e:

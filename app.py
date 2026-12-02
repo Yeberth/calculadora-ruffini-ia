@@ -7,12 +7,20 @@ Proporciona tanto la interfaz web como una API REST
 from flask import Flask, render_template, request, jsonify, send_from_directory
 import json
 import os
+import math
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from io import BytesIO
+from flask import send_file
+from reportlab.lib.pagesizes import letter
+from reportlab.pdfgen import canvas
 from src.ruffini_calculator import RuffiniCalculator
 
 # Configuración de la aplicación Flask
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'tu_clave_secreta_aqui'  # Cambiar en producción
-app.config['DEBUG'] = True
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', os.urandom(32))
+app.config['DEBUG'] = os.environ.get('FLASK_DEBUG', '0') == '1'
 
 # Instancia global del calculador
 calculator = RuffiniCalculator()
@@ -46,7 +54,13 @@ def calculate():
             }), 400
         
         try:
-            root = float(root)
+            root_text = str(root).strip().replace('i', 'j')
+            root = complex(root_text) if 'j' in root_text else float(root_text)
+            if isinstance(root, complex):
+                if not math.isfinite(root.real) or not math.isfinite(root.imag):
+                    raise ValueError
+            elif not math.isfinite(root):
+                raise ValueError
         except (ValueError, TypeError):
             return jsonify({
                 'success': False,
@@ -153,6 +167,95 @@ def get_examples():
     ]
     
     return jsonify(examples)
+
+@app.route('/export/pdf', methods=['POST'])
+def export_pdf():
+    data = request.get_json(silent=True) or {}
+    polynomial = str(data.get('polynomial', '')).strip()
+    root = data.get('root')
+    if not polynomial or root is None:
+        return jsonify({'success': False, 'error': 'Se requieren polinomio y raíz'}), 400
+
+    try:
+        root_text = str(root).strip().replace('i', 'j')
+        parsed_root = complex(root_text) if 'j' in root_text else float(root_text)
+        result = calculator.calculate(polynomial, parsed_root)
+        if not result['success']:
+            return jsonify(result), 400
+
+        buffer = BytesIO()
+        pdf = canvas.Canvas(buffer, pagesize=letter)
+        pdf.setTitle('Resultado - Metodo de Ruffini')
+        pdf.setFont('Helvetica-Bold', 16)
+        pdf.drawString(50, 750, 'Calculadora de Ruffini')
+        pdf.setFont('Helvetica', 11)
+        lines = [
+            f"Polinomio: {polynomial}",
+            f"Division: (x - {root})",
+            f"Cociente: {result['quotient']}",
+            f"Resto: {result['remainder']}",
+            '',
+            'Proceso:',
+        ]
+        y = 720
+        for line in lines:
+            pdf.drawString(50, y, line)
+            y -= 20
+        for step in result['steps']:
+            text = step['description'][:110]
+            pdf.drawString(50, y, text)
+            y -= 16
+            if y < 60:
+                pdf.showPage()
+                y = 750
+        pdf.save()
+        buffer.seek(0)
+        return send_file(
+            buffer,
+            mimetype='application/pdf',
+            as_attachment=True,
+            download_name='resultado-ruffini.pdf'
+        )
+    except Exception as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+
+@app.route('/wolfram', methods=['POST'])
+def wolfram_query():
+    data = request.get_json(silent=True) or {}
+    query = str(data.get('query', '')).strip()
+    app_id = os.environ.get('WOLFRAM_APP_ID', '').strip()
+    if not query:
+        return jsonify({'success': False, 'error': 'La consulta no puede estar vacía'}), 400
+    if not app_id:
+        return jsonify({
+            'success': False,
+            'error': 'WOLFRAM_APP_ID no está configurado',
+            'setup': 'Define WOLFRAM_APP_ID con una clave de Wolfram Alpha.'
+        }), 503
+
+    params = urllib.parse.urlencode({'appid': app_id, 'input': query, 'output': 'json'})
+    try:
+        with urllib.request.urlopen(
+            f'https://api.wolframalpha.com/v2/query?{params}',
+            timeout=10
+        ) as response:
+            payload = json.loads(response.read().decode('utf-8'))
+        pods = []
+        for pod in payload.get('queryresult', {}).get('pods', []):
+            pods.append({
+                'title': pod.get('title', ''),
+                'text': '\n'.join(
+                    subpod.get('plaintext', '')
+                    for subpod in pod.get('subpods', [])
+                    if subpod.get('plaintext')
+                )
+            })
+        return jsonify({
+            'success': payload.get('queryresult', {}).get('success', False),
+            'pods': pods
+        })
+    except Exception as exc:
+        return jsonify({'success': False, 'error': f'No se pudo consultar Wolfram Alpha: {exc}'}), 502
 
 @app.route('/ai-tutor', methods=['POST'])
 def ai_tutor():

@@ -21,6 +21,11 @@ class RuffiniApp {
         this.form = document.getElementById('ruffiniForm');
         this.polynomialInput = document.getElementById('polynomial');
         this.rootInput = document.getElementById('root');
+        this.themeToggle = document.getElementById('themeToggle');
+        this.pdfBtn = document.getElementById('pdfBtn');
+        this.wolframBtn = document.getElementById('wolframBtn');
+        this.wolframQuery = document.getElementById('wolframQuery');
+        this.wolframResult = document.getElementById('wolframResult');
         
         // Botones
         this.clearBtn = document.getElementById('clearBtn');
@@ -49,6 +54,10 @@ class RuffiniApp {
         this.clearBtn.addEventListener('click', () => this.clearForm());
         this.exampleBtn.addEventListener('click', () => this.loadExample());
         this.toggleExplanationBtn.addEventListener('click', () => this.toggleExplanation());
+        this.themeToggle.addEventListener('click', () => this.toggleTheme());
+        this.pdfBtn.addEventListener('click', () => this.exportPdf());
+        this.wolframBtn.addEventListener('click', () => this.queryWolfram());
+        this.initializeTheme();
         
         // Auto-guardar en localStorage
         this.polynomialInput.addEventListener('input', () => this.saveToStorage());
@@ -62,9 +71,9 @@ class RuffiniApp {
         e.preventDefault();
         
         const polynomial = this.polynomialInput.value.trim();
-        const root = parseFloat(this.rootInput.value);
+        const root = this.rootInput.value.trim();
         
-        if (!polynomial || isNaN(root)) {
+        if (!polynomial || !root) {
             this.showError('Por favor completa todos los campos correctamente');
             return;
         }
@@ -72,10 +81,12 @@ class RuffiniApp {
         this.showLoading();
         
         try {
-            // Simular delay de IA
-            await new Promise(resolve => setTimeout(resolve, 800));
-            
-            const result = this.calculator.calculate(polynomial, root);
+            const response = await fetch('/calculate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ polynomial, root })
+            });
+            const result = await response.json();
             
             if (result.success) {
                 this.showResults(result);
@@ -205,6 +216,81 @@ class RuffiniApp {
         } else {
             explanationBody.classList.add('expanded');
             icon.className = 'fas fa-chevron-up';
+        }
+    }
+
+    initializeTheme() {
+        const theme = localStorage.getItem('ruffini-theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        this.updateThemeIcon();
+    }
+
+    toggleTheme() {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        if (dark) {
+            delete document.documentElement.dataset.theme;
+            localStorage.setItem('ruffini-theme', 'light');
+        } else {
+            document.documentElement.dataset.theme = 'dark';
+            localStorage.setItem('ruffini-theme', 'dark');
+        }
+        this.updateThemeIcon();
+    }
+
+    updateThemeIcon() {
+        if (!this.themeToggle) return;
+        const dark = document.documentElement.dataset.theme === 'dark';
+        const icon = this.themeToggle.querySelector('i');
+        icon.className = dark ? 'fas fa-sun' : 'fas fa-moon';
+    }
+
+    async exportPdf() {
+        const polynomial = this.polynomialInput.value.trim();
+        const root = this.rootInput.value.trim();
+        if (!polynomial || !root) {
+            this.showError('Completa el polinomio y la raíz antes de exportar');
+            return;
+        }
+        const response = await fetch('/export/pdf', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ polynomial, root })
+        });
+        if (!response.ok) {
+            const error = await response.json();
+            this.showError(error.error || 'No se pudo generar el PDF');
+            return;
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'resultado-ruffini.pdf';
+        link.click();
+        URL.revokeObjectURL(url);
+    }
+
+    async queryWolfram() {
+        const query = this.wolframQuery.value.trim();
+        if (!query) return;
+        this.wolframResult.textContent = 'Consultando...';
+        try {
+            const response = await fetch('/wolfram', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query })
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                this.wolframResult.textContent = data.error || 'Sin resultados.';
+                return;
+            }
+            this.wolframResult.innerHTML = data.pods
+                .slice(0, 6)
+                .map(pod => `<p><strong>${pod.title}</strong><br>${pod.text}</p>`)
+                .join('');
+        } catch (error) {
+            this.wolframResult.textContent = 'Error al consultar Wolfram Alpha.';
         }
     }
 
